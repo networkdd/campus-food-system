@@ -1,5 +1,5 @@
 -- Campus Food System: schema (MySQL 8+)
-DROP DATABASE IF EXISTS campus_food;
+
 CREATE DATABASE campus_food;
 USE campus_food;
 
