@@ -1,0 +1,62 @@
+# Campus Food System: Project Plan
+
+## Description and Purpose
+A food ordering system for Fairfield students and dining staff. Peak dining hours lead to unpredictable wait times for students and high order volume for staff. The system gives students a central platform to browse dining options, view menus, customize orders, and submit them. Dining staff can manage menu items, update inventory, and view/update the status of incoming orders. The primary goal is an efficient ordering experience for students, and an easier way for staff to manage orders.
+
+## Major Entities (relational database)
+- **Users:** name, user ID, email, authentication credentials, role (admin, student, dining staff)
+- **Dining Locations:** location ID, name, building, operating hours
+- **Menu Items:** name, unique ID, price, availability, mapped to a dining location
+- **Orders:** order ID, user ID, date/time, status
+- **Order Items:** join table between orders and menu items (many-to-many)
+- **Inventory:** available quantity of each menu item
+- **Audit Log:** tracks important changes (price changes, orders canceled after placement)
+
+## Business Rules
+### Users and Access
+- Every user has exactly one role: student, dining staff, or admin.
+- Emails must be unique. Passwords are stored as hashes.
+- Students can only view and cancel their own orders. Dining staff can view/update orders for their assigned location only. Admins manage users, locations, and roles.
+
+### Dining Locations and Menu Items
+- Each menu item belongs to one dining location.
+- Items can only be ordered when the location is open and the item is available.
+- Only dining staff for a location (or an admin) can add, edit, or remove its items.
+- Prices must be non-negative. Item names are unique within a location.
+
+### Orders / Order Items
+- Every order belongs to one student and one dining location; all items come from that location.
+- An order must contain at least one item.
+- Each order item records the price at time of purchase.
+- Status: Placed → Preparing → Ready → Completed. Canceled is allowed only from Placed or Preparing.
+- Only dining staff can advance status. Students can cancel only while status is Placed.
+- Completed and canceled orders cannot be modified.
+
+### Inventory
+- Each menu item has one inventory record.
+- At zero inventory, the item is automatically marked unavailable; staff can re-enable after restocking.
+- Placing an order reduces inventory; canceling restores it. Orders cannot exceed available quantity.
+- Order placement and inventory updates happen in a single transaction.
+
+### Audit Log
+- Automatically logs price changes, order cancellations, inventory adjustments, and role changes.
+- Each entry records who made the change, old and new values, and a timestamp.
+- Entries are insert-only; no one, including admins, can edit or delete them.
+
+## Front-End Design (React web app)
+### Student View
+- Login/Registration (university email + password)
+- Dining locations page (name, building, open/closed)
+- Menu page (prices, availability, out-of-stock disabled, search and category filters)
+- Cart and checkout (adjust quantities, customization notes, submit)
+- Order tracking (live status) and order history with cancel button while cancelable
+
+### Dining Staff View
+- Order queue (oldest first, one-click status updates)
+- Menu management (add, edit, hide items, update prices)
+- Inventory page (current quantities, low-stock items)
+
+### Admin View
+- User management (create accounts, assign roles, deactivate)
+- Location management (add/edit locations and hours)
+- Audit log viewer (searchable, filterable)
