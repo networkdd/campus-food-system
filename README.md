@@ -11,4 +11,4 @@ A food ordering system for Fairfield students and dining staff.
 - `frontend/` React app (to be added)
 
 ## Team
-- (add names here)
+- Erin, Daniel, Christopher
