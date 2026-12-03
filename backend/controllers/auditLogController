@@ -1,0 +1,6 @@
+// Audit log: admin-only, searchable/filterable list. Read-only (entries can never be edited or deleted).
+const notDone = (req, res) => res.status(501).json({ error: 'Not implemented yet' });
+
+module.exports = {
+  listAuditLog: notDone,
+};
