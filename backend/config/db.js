@@ -2,7 +2,6 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.e
 const mysql = require('mysql2/promise');
 
 // Connection pool shared by all models.
-// For transactions (e.g. placing an order): const conn = await pool.getConnection(); await conn.beginTransaction(); ...
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
   port: process.env.DB_PORT,
@@ -14,4 +13,23 @@ const pool = mysql.createPool({
   ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
 });
 
+// Runs fn(conn) inside one transaction: commits if it resolves, rolls back if it throws.
+// Use this for anything that changes data AND writes an audit_log row.
+async function withTransaction(fn) {
+  const conn = await pool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await fn(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 module.exports = pool;
+module.exports.withTransaction = withTransaction;
+
