@@ -2,10 +2,10 @@ USE campus_food;
 
 -- Sample users (password_hash values are placeholders, replace with real bcrypt hashes from your API)
 INSERT INTO users (name, email, password_hash, role) VALUES
- ('Admin User',   'admin@fairfield.edu',   '$2b$10$eBsjPdED9UNFqWxRexoKjeM6OoF9byfJrX2fwzw8RBIW7SFlblo2W', 'admin'),
- ('Staff One',    'staff1@fairfield.edu',  '$2b$10$eBsjPdED9UNFqWxRexoKjeM6OoF9byfJrX2fwzw8RBIW7SFlblo2W', 'dining_staff'),
- ('Student One',  'student1@fairfield.edu','$2b$10$eBsjPdED9UNFqWxRexoKjeM6OoF9byfJrX2fwzw8RBIW7SFlblo2W', 'student'),
- ('Student Two',  'student2@fairfield.edu','$2b$10$eBsjPdED9UNFqWxRexoKjeM6OoF9byfJrX2fwzw8RBIW7SFlblo2W', 'student');
+ ('Admin User',   'admin@fairfield.edu',   'password', 'admin'),
+ ('Staff One',    'staff1@fairfield.edu',  'password', 'dining_staff'),
+ ('Student One',  'student1@fairfield.edu','password', 'student'),
+ ('Student Two',  'student2@fairfield.edu','password', 'student');
 
 INSERT INTO dining_locations (name, building, opening_time, closing_time) VALUES
  ('Main Dining Hall', 'Campus Center', '07:00:00', '21:00:00'),

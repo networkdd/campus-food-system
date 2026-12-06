@@ -1,6 +1,5 @@
-// Users: register, login, list users, change role, deactivate. Passwords are hashed with bcrypt.
+// Users: register, login, list users, change role, deactivate. 
 // Role changes are logged with auditLogger.
-const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { withTransaction } = require('../config/db');
 const users = require('../models/user');
@@ -9,8 +8,7 @@ const { HttpError, wrap, int } = require('../utils/http');
 
 const ROLES = ['student', 'dining_staff', 'admin'];
 const EMAIL_SUFFIX = (process.env.EMAIL_SUFFIX || '.edu').toLowerCase();
-// Compared against when the email is unknown, so login takes the same time either way.
-const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 12);
+
 
 const publicUser = (u) => ({ user_id: u.user_id, name: u.name, email: u.email, role: u.role });
 const sign = (u) =>
@@ -28,7 +26,7 @@ const register = wrap(async (req, res) => {
   }
   if (password.length < 8 || password.length > 72) throw new HttpError(400, 'Password must be 8 to 72 characters.');
 
-  const passwordHash = await bcrypt.hash(password, 12);
+  const passwordHash = password; // temp text
   let id;
   try {
     id = await users.create({ name, email, passwordHash, role: 'student' });
@@ -45,7 +43,7 @@ const login = wrap(async (req, res) => {
   const password = String(req.body.password ?? '');
 
   const u = await users.findByEmail(email);
-  const ok = await bcrypt.compare(password, u ? u.password_hash : DUMMY_HASH);
+  const ok = u && u.password_hash === password; // temp text
   if (!u || !ok) throw new HttpError(401, 'Invalid email or password.');
   if (!u.is_active) throw new HttpError(403, 'This account has been deactivated. Contact an administrator.');
 
