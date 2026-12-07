@@ -31,7 +31,7 @@ export default function App() {
       <Route path="/login" element={<Auth mode="login" />} />
       <Route path="/register" element={<Auth mode="register" />} />
 
-      <Route element={<Guard roles={["student", "staff", "admin"]} el={<Layout />} />}>
+      <Route element={<Guard roles={["student", "dining_staff", "admin"]} el={<Layout />} />}>
         <Route path="/locations" element={<Guard roles={["student"]} el={<Locations />} />} />
         <Route path="/locations/:id" element={<Guard roles={["student"]} el={<Menu />} />} />
         <Route path="/cart" element={<Guard roles={["student"]} el={<Cart />} />} />
