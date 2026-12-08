@@ -5,7 +5,7 @@ const menu = require('../models/menuItems');
 const inventory = require('../models/inventory');
 const locations = require('../models/location');
 const { logChange } = require('../utils/auditlogger');
-const { assertLocationAccess } = require('../utils/access');
+const { assertLocationAccess, scopeLocations } = require('../utils/access');
 const { HttpError, wrap, int } = require('../utils/http');
 
 const DUP = 'An item with that name already exists at this location.';
@@ -28,14 +28,19 @@ const listMenuItems = wrap(async (req, res) => {
     locationId = int(req.query.locationId);
     if (!(locationId > 0)) throw new HttpError(400, 'Invalid locationId.');
   }
-  res.json(await menu.list({
-    locationId,
+  const filters = {
     search: typeof search === 'string' && search.trim() ? search.trim() : undefined,
     category: typeof category === 'string' && category.trim() ? category.trim() : undefined,
-  }));
+  };
+  if (req.user.role === 'dining_staff') {
+    filters.locationIds = await scopeLocations(req.user, locationId);
+  } else {
+    filters.locationId = locationId;
+  }
+  res.json(await menu.list(filters));
 });
 
-// Optional `quantity` sets starting stock. An item starts available only if it has stock.
+// `quantity` sets starting stock. An item starts available only if it has stock.
 const createMenuItem = wrap(async (req, res) => {
   const locationId = int(req.body.location_id ?? req.body.locationId);
   if (!(locationId > 0)) throw new HttpError(400, 'location_id is required.');

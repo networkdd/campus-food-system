@@ -2,10 +2,12 @@ const pool = require('../config/db');
 const run = (conn) => conn || pool;
 
 // Students see unavailable items too (the UI shows them disabled).
-async function list({ locationId, search, category } = {}, conn) {
+async function list({ locationId, locationIds, search, category } = {}, conn) {
+  if (Array.isArray(locationIds) && locationIds.length === 0) return [];
   const where = [];
   const params = [];
-  if (locationId) { where.push('location_id = ?'); params.push(locationId); }
+  if (Array.isArray(locationIds)) { where.push('location_id IN (?)'); params.push(locationIds); }
+  else if (locationId) { where.push('location_id = ?'); params.push(locationId); }
   if (category) { where.push('category = ?'); params.push(category); }
   if (search) { where.push('name LIKE ?'); params.push(`%${search.replace(/[\\%_]/g, '\\$&')}%`); }
   const [rows] = await run(conn).query(

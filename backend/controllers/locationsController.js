@@ -1,5 +1,6 @@
 // Dining locations: list (with open/closed based on hours), create, update.
 const locations = require('../models/location');
+const users = require('../models/user');
 const { HttpError, wrap, int } = require('../utils/http');
 const { nowTime, isOpenAt, normalizeTime } = require('../utils/time');
 
@@ -17,7 +18,11 @@ function parseBody(body) {
 
 const listLocations = wrap(async (req, res) => {
   const now = nowTime();
-  const rows = await locations.list();
+  let rows = await locations.list();
+  if (req.user.role === 'dining_staff') {
+    const assignedIds = new Set((await users.getAssignedLocationIds(req.user.userId)).map(Number));
+    rows = rows.filter((location) => assignedIds.has(Number(location.location_id)));
+  }
   res.json(rows.map((l) => ({ ...l, is_open: isOpenAt(l.opening_time, l.closing_time, now) })));
 });
 

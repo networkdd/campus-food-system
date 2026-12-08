@@ -8,6 +8,3 @@ module.exports = function requireRole(...allowed) {
     next();
   };
 };
-
-// TODO: dining staff may only act on their ASSIGNED location.
-// Check staff_assignments (user_id, location_id) in the controller or add a helper here.
