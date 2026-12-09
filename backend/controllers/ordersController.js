@@ -6,7 +6,6 @@ const inventory = require('../models/inventory');
 const locations = require('../models/location');
 const menu = require('../models/menuItems');
 const users = require('../models/user');
-const { logChange } = require('../utils/auditlogger');
 const { assertLocationAccess } = require('../utils/access');
 const { isOpenAt } = require('../utils/time');
 const { HttpError, wrap, int } = require('../utils/http');
@@ -40,7 +39,7 @@ const placeOrder = wrap(async (req, res) => {
   }
   const itemIds = [...lines.keys()].sort((a, b) => a - b);
 
-  const result = await withTransaction(async (conn) => {
+  const result = await withTransaction(req.user.userId, async (conn) => {
     const loc = await locations.findById(locationId, conn);
     if (!loc) throw new HttpError(404, 'Dining location not found.');
     if (!isOpenAt(loc.opening_time, loc.closing_time)) throw new HttpError(409, `${loc.name} is closed right now.`);
@@ -90,10 +89,6 @@ async function cancelInTransaction(conn, order, actorId) {
   const items = (await orders.getItems(order.order_id, conn)).sort((a, b) => a.item_id - b.item_id);
   for (const it of items) await inventory.increment(it.item_id, it.quantity, conn);
   await orders.setStatus(order.order_id, 'Canceled', conn);
-  await logChange(conn, {
-    changedBy: actorId, actionType: 'order_cancel',
-    tableName: 'orders', recordId: order.order_id, oldValue: order.status, newValue: 'Canceled',
-  });
 }
 
 // PATCH /:id/status  body: { status }
@@ -106,7 +101,7 @@ const updateStatus = wrap(async (req, res) => {
     throw new HttpError(400, 'Status must be Preparing, Ready, Completed or Canceled.');
   }
 
-  await withTransaction(async (conn) => {
+  await withTransaction(req.user.userId, async (conn) => {
     const order = await orders.findById(id, conn, { forUpdate: true });
     if (!order) throw new HttpError(404, 'Order not found.');
     await assertLocationAccess(req.user, order.location_id, conn);
@@ -129,7 +124,7 @@ const cancelOrder = wrap(async (req, res) => {
   const id = int(req.params.id);
   if (!(id > 0)) throw new HttpError(400, 'Invalid order id.');
 
-  await withTransaction(async (conn) => {
+  await withTransaction(req.user.userId, async (conn) => {
     const order = await orders.findById(id, conn, { forUpdate: true });
     if (!order || Number(order.user_id) !== Number(req.user.userId)) throw new HttpError(404, 'Order not found.');
     if (order.status !== 'Placed') throw new HttpError(409, 'Only orders that are still Placed can be canceled.');

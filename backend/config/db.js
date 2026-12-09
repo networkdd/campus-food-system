@@ -15,10 +15,11 @@ const pool = mysql.createPool({
 
 // Runs fn(conn) inside one transaction: commits if it resolves, rolls back if it throws.
 // Use this for anything that changes data AND writes an audit_log row.
-async function withTransaction(fn) {
+async function withTransaction(userId, fn) {
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
+    await conn.query('SET @app_user_id = ?', [userId]);
     const result = await fn(conn);
     await conn.commit();
     return result;
@@ -26,6 +27,7 @@ async function withTransaction(fn) {
     await conn.rollback();
     throw err;
   } finally {
+    try { await conn.query('SET @app_user_id = NULL'); } catch (_) {}
     conn.release();
   }
 }

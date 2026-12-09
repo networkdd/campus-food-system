@@ -1,5 +1,5 @@
 -- Campus Food System: schema (MySQL 8+)
-
+DROP DATABASE IF EXISTS campus_food;
 CREATE DATABASE campus_food;
 USE campus_food;
 
@@ -107,11 +107,62 @@ FOR EACH ROW BEGIN
   END IF;
 END//
 
-DELIMITER ;
+CREATE TRIGGER menu_item_price_change AFTER UPDATE ON menu_items
+FOR EACH ROW BEGIN
+  IF NOT (OLD.price <=> NEW.price) THEN
+    INSERT INTO audit_log (changed_by, action_type, table_name, record_id, old_value, new_value)
+    VALUES (@app_user_id, 'price_change', 'menu_items', NEW.item_id, OLD.price, NEW.price);
+  END IF;
+END//
 
--- TODO: enforce in the API/stored procedures:
---  * order status flow Placed -> Preparing -> Ready -> Completed (Canceled only from Placed/Preparing)
---  * students can cancel only while status = 'Placed'
---  * all items in an order come from the order's location
---  * order placement + inventory decrement in ONE transaction (use SELECT ... FOR UPDATE)
---  * write audit_log rows on price change, cancellation, inventory adjustment, role change
+CREATE TRIGGER user_role_change AFTER UPDATE ON users
+FOR EACH ROW BEGIN
+  IF NOT (OLD.role <=> NEW.role) THEN
+    INSERT INTO audit_log (changed_by, action_type, table_name, record_id, old_value, new_value)
+    VALUES (@app_user_id, 'role_change', 'users', NEW.user_id, OLD.role, NEW.role);
+  END IF;
+END//
+
+CREATE TRIGGER inventory_adjustment AFTER UPDATE ON inventory
+FOR EACH ROW BEGIN
+  IF NOT (OLD.quantity <=> NEW.quantity) THEN
+    INSERT INTO audit_log (changed_by, action_type, table_name, record_id, old_value, new_value)
+    VALUES (@app_user_id, 'inventory_adjust', 'inventory', NEW.item_id, OLD.quantity, NEW.quantity);
+  END IF;
+END//
+
+CREATE TRIGGER order_cancellation AFTER UPDATE ON orders
+FOR EACH ROW BEGIN
+  IF NOT (OLD.status <=> NEW.status) AND NEW.status = 'Canceled' THEN
+    INSERT INTO audit_log (changed_by, action_type, table_name, record_id, old_value, new_value)
+    VALUES (@app_user_id, 'order_cancel', 'orders', NEW.order_id, OLD.status, NEW.status);
+  END IF;
+END//
+
+CREATE TRIGGER order_status_flow BEFORE UPDATE ON orders
+FOR EACH ROW BEGIN
+  IF NOT (OLD.status <=> NEW.status) THEN
+    IF OLD.status = 'Placed' AND NOT (NEW.status IN ('Preparing','Canceled')) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid status transition from Placed';
+    ELSEIF OLD.status = 'Preparing' AND NOT (NEW.status IN ('Ready','Canceled')) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid status transition from Preparing';
+    ELSEIF OLD.status = 'Ready' AND NOT (NEW.status IN ('Completed')) THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Invalid status transition from Ready';
+    ELSEIF OLD.status IN ('Completed','Canceled') THEN
+      SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot change status after Completed or Canceled';
+    END IF;
+  END IF;
+END//
+
+CREATE TRIGGER order_items_same_location BEFORE INSERT ON order_items
+FOR EACH ROW BEGIN
+  DECLARE order_loc INT;
+  DECLARE item_loc INT;
+  SELECT location_id INTO order_loc FROM orders WHERE order_id = NEW.order_id;
+  SELECT location_id INTO item_loc FROM menu_items WHERE item_id = NEW.item_id;
+  IF order_loc <> item_loc THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Item is not served at the order''s location';
+  END IF;
+END//
+
+DELIMITER ;

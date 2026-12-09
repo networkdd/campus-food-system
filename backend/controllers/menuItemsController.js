@@ -4,7 +4,6 @@ const { withTransaction } = require('../config/db');
 const menu = require('../models/menuItems');
 const inventory = require('../models/inventory');
 const locations = require('../models/location');
-const { logChange } = require('../utils/auditlogger');
 const { assertLocationAccess, scopeLocations } = require('../utils/access');
 const { HttpError, wrap, int } = require('../utils/http');
 
@@ -49,7 +48,7 @@ const createMenuItem = wrap(async (req, res) => {
   if (!(quantity >= 0 && quantity <= 100000)) throw new HttpError(400, 'Starting quantity must be a whole number, 0 or higher.');
 
   try {
-    const itemId = await withTransaction(async (conn) => {
+    const itemId = await withTransaction(req.user.userId, async (conn) => {
       await assertLocationAccess(req.user, locationId, conn);
       if (!(await locations.findById(locationId, conn))) throw new HttpError(404, 'Dining location not found.');
       const id = await menu.create({ locationId, ...data, isAvailable: quantity > 0 }, conn);
@@ -69,17 +68,11 @@ const updateMenuItem = wrap(async (req, res) => {
   const data = parseItem(req.body);
 
   try {
-    await withTransaction(async (conn) => {
+    await withTransaction(req.user.userId,async (conn) => {
       const item = await menu.findById(id, conn, { forUpdate: true });
       if (!item) throw new HttpError(404, 'Menu item not found.');
       await assertLocationAccess(req.user, item.location_id, conn);
       await menu.update(id, data, conn);
-      if (Number(item.price) !== data.price) {
-        await logChange(conn, {
-          changedBy: req.user.userId, actionType: 'price_change',
-          tableName: 'menu_items', recordId: id, oldValue: Number(item.price).toFixed(2), newValue: data.price.toFixed(2),
-        });
-      }
     });
   } catch (err) {
     if (err.code === 'ER_DUP_ENTRY') throw new HttpError(409, DUP);
@@ -97,7 +90,7 @@ const setVisibility = wrap(async (req, res) => {
   const value = req.body.is_available ?? req.body.isAvailable;
   if (typeof value !== 'boolean') throw new HttpError(400, 'is_available must be true or false.');
 
-  await withTransaction(async (conn) => {
+  await withTransaction(req.user.userId, async (conn) => {
     const item = await menu.findById(id, conn, { forUpdate: true }); // lock order: menu_items, then inventory
     if (!item) throw new HttpError(404, 'Menu item not found.');
     await assertLocationAccess(req.user, item.location_id, conn);

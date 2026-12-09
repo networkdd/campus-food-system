@@ -3,7 +3,6 @@
 const jwt = require('jsonwebtoken');
 const { withTransaction } = require('../config/db');
 const users = require('../models/user');
-const { logChange } = require('../utils/auditlogger');
 const { HttpError, wrap, int } = require('../utils/http');
 
 const ROLES = ['student', 'dining_staff', 'admin'];
@@ -61,15 +60,11 @@ const changeRole = wrap(async (req, res) => {
   if (!ROLES.includes(role)) throw new HttpError(400, `Role must be one of: ${ROLES.join(', ')}.`);
   if (id === Number(req.user.userId)) throw new HttpError(400, 'You cannot change your own role.');
 
-  await withTransaction(async (conn) => {
+  await withTransaction(req.user.userId, async (conn) => {
     const user = await users.findById(id, conn, { forUpdate: true });
     if (!user) throw new HttpError(404, 'User not found.');
     if (user.role === role) return; // nothing to change, nothing to log
     await users.setRole(id, role, conn);
-    await logChange(conn, {
-      changedBy: req.user.userId, actionType: 'role_change',
-      tableName: 'users', recordId: id, oldValue: user.role, newValue: role,
-    });
   });
   res.json({ user_id: id, role });
 });

@@ -23,6 +23,7 @@ app.use((err, req, res, next) => {
   if (err.status) return res.status(err.status).json({ error: err.message });
   if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ error: 'That already exists.' });
   if (err.sqlMessage && /audit_log is insert-only/.test(err.sqlMessage)) return res.status(403).json({ error: 'The audit log cannot be changed.' });
+  if (err.sqlState === '45000') return res.status(409).json({ error: err.sqlMessage });
   console.error(err);
   res.status(500).json({ error: 'Something went wrong on the server' });
 });
